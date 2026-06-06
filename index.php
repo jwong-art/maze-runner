@@ -1,5 +1,5 @@
 <?php
-$appVersion = '0.5.0';
+$appVersion = '0.6.0';
 $seed = random_int(1, PHP_INT_MAX);
 ?>
 <!doctype html>
@@ -347,6 +347,8 @@ $seed = random_int(1, PHP_INT_MAX);
 
     .welcome-panel {
       width: min(720px, 100%);
+      max-height: calc(100vh - 36px);
+      overflow: auto;
       border: 1px solid rgba(255, 255, 255, 0.16);
       border-radius: 8px;
       background: var(--panel-strong);
@@ -429,6 +431,14 @@ $seed = random_int(1, PHP_INT_MAX);
     .level-card.fog.active {
       border-color: rgba(164, 211, 224, 0.52);
       background: rgba(164, 211, 224, 0.12);
+    }
+
+    .level-card.monster {
+      box-shadow: inset 0 0 0 1px rgba(255, 140, 122, 0.1);
+    }
+
+    .level-card.monster em {
+      color: var(--danger);
     }
 
     .level-card:hover {
@@ -678,15 +688,21 @@ $seed = random_int(1, PHP_INT_MAX);
         return arr;
       };
 
-      const levels = Array.from({ length: 30 }, (_, index) => {
+      const levels = Array.from({ length: 60 }, (_, index) => {
         const level = index + 1;
         const tierIndex = index % 10;
+        const modeIndex = Math.floor(index / 10) % 3;
+        const cols = 15 + tierIndex;
+        const rows = 10 + tierIndex;
+        const hasMonsters = level > 30;
         return {
           level,
-          cols: 15 + tierIndex,
-          rows: 10 + tierIndex,
+          cols,
+          rows,
           extraRatio: Math.max(0.015, 0.095 - tierIndex * 0.008),
-          mode: level > 20 ? "fog" : (level > 10 ? "night" : "day")
+          mode: modeIndex === 2 ? "fog" : (modeIndex === 1 ? "night" : "day"),
+          hasMonsters,
+          monsterCount: hasMonsters ? Math.max(1, Math.floor((cols * rows) / 110)) : 0
         };
       });
       const player = { x: 0, y: 0, px: 0, py: 0, targetX: 0, targetY: 0 };
@@ -696,6 +712,7 @@ $seed = random_int(1, PHP_INT_MAX);
       let maze = null;
       let exit = { x: 0, y: 0, d: 0 };
       let discovered = [];
+      let monsters = [];
       const torchRadius = 2;
       const sparkleRng = makeRng(`${seed}-sparkle`);
       const sparkle = Array.from({ length: 36 }, () => ({
@@ -718,6 +735,8 @@ $seed = random_int(1, PHP_INT_MAX);
       let heldDir = null;
       let heldMoveTimer = null;
       const holdMoveMs = 105;
+      let monsterMoveTimer = null;
+      const monsterMoveMs = 560;
       const keyMap = {
         ArrowUp: [0, -1],
         ArrowDown: [0, 1],
@@ -816,10 +835,11 @@ $seed = random_int(1, PHP_INT_MAX);
         levelGrid.innerHTML = "";
         for (const config of levels) {
           const button = document.createElement("button");
-          button.className = `level-card ${config.mode}`;
+          button.className = `level-card ${config.mode}${config.hasMonsters ? " monster" : ""}`;
           button.type = "button";
           button.dataset.level = String(config.level);
-          button.innerHTML = `<strong>第 ${config.level} 关</strong><span>${config.cols} × ${config.rows}</span><em>${modeName(config.mode)}</em>`;
+          const dangerText = config.hasMonsters ? ` · 怪物 ${config.monsterCount}` : "";
+          button.innerHTML = `<strong>第 ${config.level} 关</strong><span>${config.cols} × ${config.rows}</span><em>${modeName(config.mode)}${dangerText}</em>`;
           button.addEventListener("click", () => selectLevel(config.level));
           levelGrid.appendChild(button);
         }
@@ -863,6 +883,82 @@ $seed = random_int(1, PHP_INT_MAX);
         return Boolean(discovered[maze.index(x, y)]);
       }
 
+      function getOpenNeighbors(x, y) {
+        const current = maze.cells[maze.index(x, y)];
+        return DIRS
+          .filter((dir) => (current.walls & dir.wall) === 0)
+          .map((dir) => ({ x: x + dir.dx, y: y + dir.dy }));
+      }
+
+      function createMonsters(count) {
+        const spawned = [];
+        const blocked = new Set([`0,0`, `${exit.x},${exit.y}`]);
+        const minDistance = Math.max(5, Math.floor((maze.width + maze.height) / 5));
+
+        for (let i = 0; i < count; i += 1) {
+          let cellPos = null;
+          for (let attempt = 0; attempt < 240; attempt += 1) {
+            const x = randInt(0, maze.width - 1);
+            const y = randInt(0, maze.height - 1);
+            const key = `${x},${y}`;
+            const distance = Math.abs(x - player.x) + Math.abs(y - player.y);
+            if (blocked.has(key) || distance < minDistance) continue;
+            cellPos = { x, y };
+            blocked.add(key);
+            break;
+          }
+          if (!cellPos) break;
+          spawned.push({
+            x: cellPos.x,
+            y: cellPos.y,
+            px: cellPos.x,
+            py: cellPos.y,
+            targetX: cellPos.x,
+            targetY: cellPos.y,
+            phase: rng() * Math.PI * 2
+          });
+        }
+
+        return spawned;
+      }
+
+      function stopMonsters() {
+        if (monsterMoveTimer) {
+          clearInterval(monsterMoveTimer);
+          monsterMoveTimer = null;
+        }
+      }
+
+      function startMonsters() {
+        stopMonsters();
+        if (!monsters.length) return;
+        monsterMoveTimer = setInterval(moveMonsters, monsterMoveMs);
+      }
+
+      function moveMonsters() {
+        if (!gameActive || won) return;
+        for (const monster of monsters) {
+          const options = getOpenNeighbors(monster.x, monster.y);
+          if (!options.length) continue;
+          const next = options[randInt(0, options.length - 1)];
+          monster.x = next.x;
+          monster.y = next.y;
+          monster.targetX = next.x;
+          monster.targetY = next.y;
+        }
+        checkMonsterCollision();
+      }
+
+      function checkMonsterCollision() {
+        if (!gameActive || won) return false;
+        const hit = monsters.some((monster) => monster.x === player.x && monster.y === player.y);
+        if (hit) {
+          fail("monster");
+          return true;
+        }
+        return false;
+      }
+
       function updateDiscovered() {
         if (!maze) return;
         if (!isNightLevel() && !isFogLevel()) {
@@ -888,20 +984,23 @@ $seed = random_int(1, PHP_INT_MAX);
         exit = findFarthestCell(maze, 0, 0);
         discovered = Array.from({ length: maze.width * maze.height }, () => false);
         Object.assign(player, { x: 0, y: 0, px: 0, py: 0, targetX: 0, targetY: 0 });
+        monsters = createMonsters(currentConfig.monsterCount);
         updateDiscovered();
         steps = 0;
         completed = false;
         gameActive = false;
         won = true;
         stopHeldMove();
+        stopMonsters();
         win.classList.remove("open");
         levelEl.textContent = String(currentLevel);
         timeEl.textContent = formatTime(timeLimitSeconds);
         stepsEl.textContent = "0";
         bestEl.textContent = formatBest(localStorage.getItem(bestKey(currentLevel)));
         const currentModeName = modeName(currentConfig.mode);
-        metaEl.textContent = `第 ${currentLevel} 关 · ${currentModeName} · ${currentConfig.cols} × ${currentConfig.rows} · v${appVersion} · 种子 ${seed.slice(-6)}`;
-        welcomeText.textContent = `第 ${currentLevel} 关 · ${currentModeName} · ${currentConfig.cols} × ${currentConfig.rows}`;
+        const monsterText = currentConfig.hasMonsters ? ` · 怪物 ${currentConfig.monsterCount}` : "";
+        metaEl.textContent = `第 ${currentLevel} 关 · ${currentModeName}${monsterText} · ${currentConfig.cols} × ${currentConfig.rows} · v${appVersion} · 种子 ${seed.slice(-6)}`;
+        welcomeText.textContent = `第 ${currentLevel} 关 · ${currentModeName}${monsterText} · ${currentConfig.cols} × ${currentConfig.rows}`;
         resize();
       }
 
@@ -912,6 +1011,8 @@ $seed = random_int(1, PHP_INT_MAX);
         won = false;
         completed = false;
         welcome.classList.remove("open");
+        startMonsters();
+        checkMonsterCollision();
       }
 
       function showWelcome() {
@@ -919,6 +1020,7 @@ $seed = random_int(1, PHP_INT_MAX);
         won = true;
         completed = false;
         stopHeldMove();
+        stopMonsters();
         win.classList.remove("open");
         welcome.classList.add("open");
         updateLevelCards();
@@ -968,6 +1070,7 @@ $seed = random_int(1, PHP_INT_MAX);
         updateDiscovered();
         steps += 1;
         stepsEl.textContent = String(steps);
+        if (checkMonsterCollision()) return;
         if (player.x === exit.x && player.y === exit.y) finish();
       }
 
@@ -976,6 +1079,7 @@ $seed = random_int(1, PHP_INT_MAX);
         completed = true;
         gameActive = false;
         stopHeldMove();
+        stopMonsters();
         const elapsed = Math.floor((performance.now() - startedAt) / 1000);
         const best = Number(localStorage.getItem(bestKey(currentLevel)) || "0");
         if (!best || elapsed < best) {
@@ -989,15 +1093,20 @@ $seed = random_int(1, PHP_INT_MAX);
         win.classList.add("open");
       }
 
-      function fail() {
+      function fail(reason = "timeout") {
         if (won) return;
         won = true;
         completed = false;
         gameActive = false;
         stopHeldMove();
-        timeEl.textContent = "00:00";
+        stopMonsters();
+        if (reason === "timeout") {
+          timeEl.textContent = "00:00";
+        }
         winTitle.textContent = `第 ${currentLevel} 关失败`;
-        winText.textContent = `100 秒倒计时结束，未能走出迷宫。本局共走 ${steps} 步。`;
+        winText.textContent = reason === "monster"
+          ? `碰到了怪物，任务失败。本局共走 ${steps} 步。`
+          : `100 秒倒计时结束，未能走出迷宫。本局共走 ${steps} 步。`;
         document.getElementById("again").textContent = "重试";
         document.getElementById("closeWin").textContent = "返回关卡";
         win.classList.add("open");
@@ -1072,6 +1181,10 @@ $seed = random_int(1, PHP_INT_MAX);
 
         player.px += (player.targetX - player.px) * Math.min(1, dt * 15);
         player.py += (player.targetY - player.py) * Math.min(1, dt * 15);
+        for (const monster of monsters) {
+          monster.px += (monster.targetX - monster.px) * Math.min(1, dt * 10);
+          monster.py += (monster.targetY - monster.py) * Math.min(1, dt * 10);
+        }
 
         const rect = wrap.getBoundingClientRect();
         ctx.clearRect(0, 0, rect.width, rect.height);
@@ -1079,6 +1192,7 @@ $seed = random_int(1, PHP_INT_MAX);
         if (maze) {
           drawMaze(now);
           drawExit(now);
+          drawMonsters(now);
           drawPlayer(now);
         }
         requestAnimationFrame(draw);
@@ -1212,6 +1326,39 @@ $seed = random_int(1, PHP_INT_MAX);
         ctx.fillStyle = "rgba(48,34,12,0.86)";
         ctx.fillRect(cx - cell * 0.08, cy - cell * 0.2, cell * 0.16, cell * 0.4);
         ctx.restore();
+      }
+
+      function drawMonsters(now) {
+        if (!monsters.length) return;
+        for (const monster of monsters) {
+          if (!isCellVisible(monster.x, monster.y)) continue;
+          const cx = ox + (monster.px + 0.5) * cell;
+          const cy = oy + (monster.py + 0.5) * cell;
+          const wobble = Math.sin(now / 160 + monster.phase) * Math.min(2, cell * 0.06);
+          ctx.save();
+          ctx.translate(cx, cy + wobble);
+          ctx.shadowColor = "rgba(255, 140, 122, 0.7)";
+          ctx.shadowBlur = 14;
+          ctx.fillStyle = "#ff8c7a";
+          ctx.beginPath();
+          ctx.arc(0, -cell * 0.03, cell * 0.22, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = "#3a1010";
+          ctx.beginPath();
+          ctx.arc(-cell * 0.07, -cell * 0.08, Math.max(1.2, cell * 0.035), 0, Math.PI * 2);
+          ctx.arc(cell * 0.07, -cell * 0.08, Math.max(1.2, cell * 0.035), 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = "#3a1010";
+          ctx.lineWidth = Math.max(1.4, cell * 0.055);
+          ctx.lineCap = "round";
+          ctx.beginPath();
+          ctx.moveTo(-cell * 0.12, cell * 0.1);
+          ctx.lineTo(-cell * 0.24, cell * 0.25);
+          ctx.moveTo(cell * 0.12, cell * 0.1);
+          ctx.lineTo(cell * 0.24, cell * 0.25);
+          ctx.stroke();
+          ctx.restore();
+        }
       }
 
       function drawPlayer(now) {
