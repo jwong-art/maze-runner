@@ -1,5 +1,5 @@
 <?php
-$appVersion = '0.1.0';
+$appVersion = '0.3.0';
 $seed = random_int(1, PHP_INT_MAX);
 ?>
 <!doctype html>
@@ -327,6 +327,115 @@ $seed = random_int(1, PHP_INT_MAX);
       font-weight: 700;
     }
 
+    .welcome {
+      position: fixed;
+      inset: 0;
+      z-index: 5;
+      display: none;
+      place-items: center;
+      padding: 18px;
+      background:
+        radial-gradient(circle at 22% 20%, rgba(123, 224, 178, 0.18), transparent 30%),
+        radial-gradient(circle at 78% 76%, rgba(247, 198, 107, 0.16), transparent 32%),
+        rgba(8, 10, 10, 0.86);
+      backdrop-filter: blur(10px);
+    }
+
+    .welcome.open {
+      display: grid;
+    }
+
+    .welcome-panel {
+      width: min(720px, 100%);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 8px;
+      background: var(--panel-strong);
+      box-shadow: 0 30px 90px rgba(0, 0, 0, 0.48);
+      padding: 22px;
+    }
+
+    .welcome-head {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-items: end;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+
+    .welcome h2 {
+      margin: 0;
+      font-size: 28px;
+      line-height: 1.1;
+    }
+
+    .welcome p {
+      margin: 8px 0 0;
+      color: var(--muted);
+      line-height: 1.5;
+    }
+
+    .version-badge {
+      justify-self: end;
+      padding: 6px 9px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      color: var(--muted);
+      font-size: 12px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .level-grid {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 8px;
+      margin: 18px 0;
+    }
+
+    .level-card {
+      min-height: 72px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--text);
+      cursor: pointer;
+      text-align: left;
+      padding: 10px;
+      transition: border-color 150ms ease, background 150ms ease, transform 150ms ease;
+    }
+
+    .level-card:hover,
+    .level-card.active {
+      border-color: rgba(123, 224, 178, 0.48);
+      background: rgba(123, 224, 178, 0.12);
+    }
+
+    .level-card:hover {
+      transform: translateY(-1px);
+    }
+
+    .level-card strong,
+    .level-card span {
+      display: block;
+    }
+
+    .level-card strong {
+      font-size: 16px;
+      line-height: 1.2;
+    }
+
+    .level-card span {
+      margin-top: 6px;
+      color: var(--muted);
+      font-size: 12px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .welcome-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 10px;
+    }
+
     @media (max-width: 760px) {
       .app {
         padding: 10px;
@@ -372,6 +481,33 @@ $seed = random_int(1, PHP_INT_MAX);
       .keys {
         justify-self: center;
       }
+
+      .welcome-panel {
+        max-height: calc(100vh - 28px);
+        overflow: auto;
+        padding: 16px;
+      }
+
+      .welcome-head {
+        grid-template-columns: 1fr;
+        align-items: start;
+      }
+
+      .version-badge {
+        justify-self: start;
+      }
+
+      .level-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+
+      .welcome-actions {
+        justify-content: stretch;
+      }
+
+      .welcome-actions button {
+        flex: 1;
+      }
     }
 
     @media (max-width: 430px) {
@@ -396,10 +532,11 @@ $seed = random_int(1, PHP_INT_MAX);
         </div>
       </div>
       <div class="stats" aria-live="polite">
+        <div class="stat"><span>关卡</span><strong id="level">--</strong></div>
         <div class="stat"><span>倒计时</span><strong id="time">01:40</strong></div>
         <div class="stat"><span>步数</span><strong id="steps">0</strong></div>
         <div class="stat"><span>最佳</span><strong id="best">--</strong></div>
-        <button class="new-game" id="newGame" title="刷新新迷宫" aria-label="刷新新迷宫">↻</button>
+        <button class="new-game" id="newGame" title="返回关卡" aria-label="返回关卡">↻</button>
       </div>
     </header>
 
@@ -411,8 +548,8 @@ $seed = random_int(1, PHP_INT_MAX);
           <h2 id="winTitle">到达出口</h2>
           <p id="winText"></p>
           <div class="win-actions">
-            <button class="primary" id="again">新迷宫</button>
-            <button class="secondary" id="closeWin">看看地图</button>
+            <button class="primary" id="again">下一关</button>
+            <button class="secondary" id="closeWin">返回关卡</button>
           </div>
         </div>
       </div>
@@ -427,6 +564,22 @@ $seed = random_int(1, PHP_INT_MAX);
         <button class="key right" data-dir="1,0" aria-label="向右">→</button>
       </div>
     </footer>
+
+    <section class="welcome open" id="welcome" aria-label="关卡选择">
+      <div class="welcome-panel">
+        <div class="welcome-head">
+          <div>
+            <h2>迷宫寻路</h2>
+            <p id="welcomeText">选择关卡后开始挑战。</p>
+          </div>
+          <div class="version-badge" id="welcomeVersion">v0.3.0</div>
+        </div>
+        <div class="level-grid" id="levelGrid"></div>
+        <div class="welcome-actions">
+          <button class="primary" id="startGame">开始游戏</button>
+        </div>
+      </div>
+    </section>
   </main>
 
   <script>
@@ -436,6 +589,7 @@ $seed = random_int(1, PHP_INT_MAX);
       const canvas = document.getElementById("game");
       const ctx = canvas.getContext("2d");
       const wrap = document.getElementById("gameWrap");
+      const levelEl = document.getElementById("level");
       const timeEl = document.getElementById("time");
       const stepsEl = document.getElementById("steps");
       const bestEl = document.getElementById("best");
@@ -444,7 +598,12 @@ $seed = random_int(1, PHP_INT_MAX);
       const win = document.getElementById("win");
       const winTitle = document.getElementById("winTitle");
       const winText = document.getElementById("winText");
-      const bestKey = "maze-runner-best-v1";
+      const welcome = document.getElementById("welcome");
+      const welcomeText = document.getElementById("welcomeText");
+      const welcomeVersion = document.getElementById("welcomeVersion");
+      const levelGrid = document.getElementById("levelGrid");
+      const startGameButton = document.getElementById("startGame");
+      const bestKeyPrefix = "maze-runner-best-v3-level-";
       const timeLimitSeconds = 100;
       const timeLimitMs = timeLimitSeconds * 1000;
 
@@ -479,7 +638,7 @@ $seed = random_int(1, PHP_INT_MAX);
         };
       }
 
-      const rng = makeRng(seed);
+      let rng = makeRng(seed);
       const randInt = (min, max) => Math.floor(rng() * (max - min + 1)) + min;
       const shuffle = (arr) => {
         for (let i = arr.length - 1; i > 0; i -= 1) {
@@ -489,24 +648,36 @@ $seed = random_int(1, PHP_INT_MAX);
         return arr;
       };
 
-      const isSmall = Math.min(window.innerWidth, window.innerHeight) < 720;
-      const cols = randInt(isSmall ? 12 : 17, isSmall ? 16 : 24);
-      const rows = randInt(isSmall ? 12 : 13, isSmall ? 17 : 19);
-      const maze = generateMaze(cols, rows);
+      const levels = Array.from({ length: 10 }, (_, index) => {
+        const level = index + 1;
+        return {
+          level,
+          cols: 14 + level,
+          rows: 9 + level,
+          extraRatio: Math.max(0.015, 0.095 - index * 0.008)
+        };
+      });
       const player = { x: 0, y: 0, px: 0, py: 0, targetX: 0, targetY: 0 };
-      const exit = findFarthestCell(maze, 0, 0);
+      let selectedLevel = 1;
+      let currentLevel = 1;
+      let currentConfig = levels[0];
+      let maze = null;
+      let exit = { x: 0, y: 0, d: 0 };
+      const sparkleRng = makeRng(`${seed}-sparkle`);
       const sparkle = Array.from({ length: 36 }, () => ({
-        x: rng(),
-        y: rng(),
-        r: 0.5 + rng() * 1.8,
-        phase: rng() * Math.PI * 2
+        x: sparkleRng(),
+        y: sparkleRng(),
+        r: 0.5 + sparkleRng() * 1.8,
+        phase: sparkleRng() * Math.PI * 2
       }));
 
       let cell = 20;
       let ox = 0;
       let oy = 0;
       let startedAt = performance.now();
+      let gameActive = false;
       let won = false;
+      let completed = false;
       let steps = 0;
       let lastToastAt = 0;
       let lastFrame = performance.now();
@@ -528,10 +699,9 @@ $seed = random_int(1, PHP_INT_MAX);
         D: [1, 0]
       };
 
-      metaEl.textContent = `${cols} × ${rows} 随机迷宫 · v${appVersion} · 种子 ${seed.slice(-6)}`;
-      bestEl.textContent = formatBest(localStorage.getItem(bestKey));
+      welcomeVersion.textContent = `v${appVersion}`;
 
-      function generateMaze(width, height) {
+      function generateMaze(width, height, extraRatio) {
         const cells = Array.from({ length: width * height }, () => ({
           walls: WALL_N | WALL_E | WALL_S | WALL_W,
           seen: false
@@ -561,7 +731,7 @@ $seed = random_int(1, PHP_INT_MAX);
           stack.push(next);
         }
 
-        const extraPassages = Math.floor(width * height * 0.08);
+        const extraPassages = Math.floor(width * height * extraRatio);
         for (let i = 0; i < extraPassages; i += 1) {
           const x = randInt(0, width - 1);
           const y = randInt(0, height - 1);
@@ -604,7 +774,78 @@ $seed = random_int(1, PHP_INT_MAX);
         return farthest;
       }
 
+      function bestKey(level) {
+        return `${bestKeyPrefix}${level}`;
+      }
+
+      function renderLevelGrid() {
+        levelGrid.innerHTML = "";
+        for (const config of levels) {
+          const button = document.createElement("button");
+          button.className = "level-card";
+          button.type = "button";
+          button.dataset.level = String(config.level);
+          button.innerHTML = `<strong>第 ${config.level} 关</strong><span>${config.cols} × ${config.rows}</span>`;
+          button.addEventListener("click", () => selectLevel(config.level));
+          levelGrid.appendChild(button);
+        }
+      }
+
+      function selectLevel(level) {
+        selectedLevel = Math.max(1, Math.min(levels.length, level));
+        buildLevel(selectedLevel);
+        updateLevelCards();
+      }
+
+      function updateLevelCards() {
+        document.querySelectorAll(".level-card").forEach((button) => {
+          button.classList.toggle("active", Number(button.dataset.level) === selectedLevel);
+        });
+      }
+
+      function buildLevel(level) {
+        currentLevel = level;
+        currentConfig = levels[level - 1];
+        rng = makeRng(`${seed}-level-${level}`);
+        maze = generateMaze(currentConfig.cols, currentConfig.rows, currentConfig.extraRatio);
+        exit = findFarthestCell(maze, 0, 0);
+        Object.assign(player, { x: 0, y: 0, px: 0, py: 0, targetX: 0, targetY: 0 });
+        steps = 0;
+        completed = false;
+        gameActive = false;
+        won = true;
+        stopHeldMove();
+        win.classList.remove("open");
+        levelEl.textContent = String(currentLevel);
+        timeEl.textContent = formatTime(timeLimitSeconds);
+        stepsEl.textContent = "0";
+        bestEl.textContent = formatBest(localStorage.getItem(bestKey(currentLevel)));
+        metaEl.textContent = `第 ${currentLevel} 关 · ${currentConfig.cols} × ${currentConfig.rows} · v${appVersion} · 种子 ${seed.slice(-6)}`;
+        welcomeText.textContent = `第 ${currentLevel} 关 · ${currentConfig.cols} × ${currentConfig.rows}`;
+        resize();
+      }
+
+      function startSelectedLevel() {
+        buildLevel(selectedLevel);
+        startedAt = performance.now();
+        gameActive = true;
+        won = false;
+        completed = false;
+        welcome.classList.remove("open");
+      }
+
+      function showWelcome() {
+        gameActive = false;
+        won = true;
+        completed = false;
+        stopHeldMove();
+        win.classList.remove("open");
+        welcome.classList.add("open");
+        updateLevelCards();
+      }
+
       function resize() {
+        if (!maze) return;
         const rect = wrap.getBoundingClientRect();
         const scale = window.devicePixelRatio || 1;
         canvas.width = Math.max(320, Math.floor(rect.width * scale));
@@ -620,6 +861,7 @@ $seed = random_int(1, PHP_INT_MAX);
       }
 
       function canMove(dx, dy) {
+        if (!maze) return false;
         const dir = DIRS.find((item) => item.dx === dx && item.dy === dy);
         if (!dir) return false;
         const nx = player.x + dx;
@@ -630,7 +872,7 @@ $seed = random_int(1, PHP_INT_MAX);
       }
 
       function move(dx, dy) {
-        if (won) return;
+        if (!gameActive || won) return;
         if (isTimeUp()) {
           fail();
           return;
@@ -650,24 +892,33 @@ $seed = random_int(1, PHP_INT_MAX);
 
       function finish() {
         won = true;
+        completed = true;
+        gameActive = false;
+        stopHeldMove();
         const elapsed = Math.floor((performance.now() - startedAt) / 1000);
-        const best = Number(localStorage.getItem(bestKey) || "0");
+        const best = Number(localStorage.getItem(bestKey(currentLevel)) || "0");
         if (!best || elapsed < best) {
-          localStorage.setItem(bestKey, String(elapsed));
+          localStorage.setItem(bestKey(currentLevel), String(elapsed));
           bestEl.textContent = formatBest(String(elapsed));
         }
-        winTitle.textContent = "到达出口";
+        winTitle.textContent = `第 ${currentLevel} 关通过`;
         winText.textContent = `用时 ${formatTime(elapsed)}，共走 ${steps} 步。`;
+        document.getElementById("again").textContent = currentLevel < levels.length ? "下一关" : "再玩一次";
+        document.getElementById("closeWin").textContent = "返回关卡";
         win.classList.add("open");
       }
 
       function fail() {
         if (won) return;
         won = true;
+        completed = false;
+        gameActive = false;
         stopHeldMove();
         timeEl.textContent = "00:00";
-        winTitle.textContent = "任务失败";
+        winTitle.textContent = `第 ${currentLevel} 关失败`;
         winText.textContent = `100 秒倒计时结束，未能走出迷宫。本局共走 ${steps} 步。`;
+        document.getElementById("again").textContent = "重试";
+        document.getElementById("closeWin").textContent = "返回关卡";
         win.classList.add("open");
       }
 
@@ -713,7 +964,7 @@ $seed = random_int(1, PHP_INT_MAX);
       }
 
       function startHeldMove(dir) {
-        if (won) return;
+        if (!gameActive || won) return;
         if (sameDir(dir, heldDir)) return;
         stopHeldMove();
         heldDir = dir;
@@ -730,7 +981,7 @@ $seed = random_int(1, PHP_INT_MAX);
       function draw(now) {
         const dt = Math.min(32, now - lastFrame) / 1000;
         lastFrame = now;
-        if (!won) {
+        if (gameActive && !won) {
           const remaining = Math.ceil(getRemainingMs() / 1000);
           timeEl.textContent = formatTime(remaining);
           if (remaining <= 0) {
@@ -744,9 +995,11 @@ $seed = random_int(1, PHP_INT_MAX);
         const rect = wrap.getBoundingClientRect();
         ctx.clearRect(0, 0, rect.width, rect.height);
         drawBackground(rect.width, rect.height, now);
-        drawMaze(now);
-        drawExit(now);
-        drawPlayer(now);
+        if (maze) {
+          drawMaze(now);
+          drawExit(now);
+          drawPlayer(now);
+        }
         requestAnimationFrame(draw);
       }
 
@@ -934,15 +1187,21 @@ $seed = random_int(1, PHP_INT_MAX);
       });
 
       document.getElementById("newGame").addEventListener("click", () => {
-        window.location.href = `${window.location.pathname}?r=${Date.now()}`;
+        showWelcome();
       });
       document.getElementById("again").addEventListener("click", () => {
-        window.location.href = `${window.location.pathname}?r=${Date.now()}`;
+        if (completed && currentLevel < levels.length) {
+          selectLevel(currentLevel + 1);
+        }
+        startSelectedLevel();
       });
       document.getElementById("closeWin").addEventListener("click", () => {
-        win.classList.remove("open");
+        showWelcome();
       });
+      startGameButton.addEventListener("click", startSelectedLevel);
 
+      renderLevelGrid();
+      selectLevel(1);
       resize();
       requestAnimationFrame(draw);
     })();
