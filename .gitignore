@@ -5,3 +5,9 @@ node_modules/
 vendor/
 dist/
 build/
+desktop/app/
+desktop/dist/
+desktop/node_modules/
+desktop/.wine-build/
+!desktop/build/
+!desktop/build/installer.nsh

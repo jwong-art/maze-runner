@@ -1,0 +1,56 @@
+{
+  "name": "maze-runner-desktop",
+  "productName": "Maze Runner",
+  "version": "0.7.0",
+  "description": "迷宫寻路 Windows desktop game",
+  "main": "main.js",
+  "author": "EVE",
+  "license": "UNLICENSED",
+  "private": true,
+  "scripts": {
+    "prepare-renderer": "node scripts/prepare-renderer.mjs",
+    "start": "npm run prepare-renderer && electron --no-sandbox .",
+    "dist:win": "npm run prepare-renderer && electron-builder --win nsis --x64"
+  },
+  "devDependencies": {
+    "electron": "42.2.0",
+    "electron-builder": "26.8.1"
+  },
+  "build": {
+    "appId": "com.eve.maze.runner",
+    "productName": "Maze Runner",
+    "artifactName": "MazeRunner-${version}-${os}-${arch}-Setup.${ext}",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "main.js",
+      "app/**/*",
+      "package.json"
+    ],
+    "asar": true,
+    "electronVersion": "42.2.0",
+    "win": {
+      "signAndEditExecutable": false,
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "迷宫寻路",
+      "deleteAppDataOnUninstall": true,
+      "include": "build/installer.nsh",
+      "uninstallDisplayName": "Maze Runner"
+    }
+  }
+}
