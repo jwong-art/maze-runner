@@ -1,66 +1,66 @@
-# 迷宫寻路
+# Maze Runner 🏃‍♂️
 
-一个轻量的单文件 PHP 迷宫小游戏。
+A maze adventure game with 60 levels, featuring day, night, fog, and monster modes.
 
-## 当前版本
+## Play Online
 
-`0.7.0`
+Visit the game at your hosted URL, or open `index.php` with a PHP-enabled web server.
 
-## 本地运行
+## Game Modes
 
-```bash
-php -S 127.0.0.1:8080
-```
+- **Adventure Mode**: Start from Level 1 and progress through all 60 levels sequentially
+- **Level Select Mode**: Choose any level freely
 
-然后打开：
+## Levels (60 Total)
 
-```text
-http://127.0.0.1:8080/
-```
+| Levels | Mode | Size Range | Description |
+|--------|------|-----------|-------------|
+| 1-10 | Day | 15×10 → 24×19 | Standard maze, increasing difficulty |
+| 11-20 | Night | 15×10 → 24×19 | Torch illuminates surroundings, explored areas stay visible |
+| 21-30 | Fog | 15×10 → 24×19 | Torch only shows current range, areas re-hide when left |
+| 31-40 | Day + Monsters | 15×10 → 24×19 | Monsters patrol corridors, touching one means failure |
+| 41-50 | Night + Monsters | 15×10 → 24×19 | Night mode with monsters |
+| 51-60 | Fog + Monsters | 15×10 → 24×19 | Fog mode with monsters |
 
-## 版本管理
+## Game Mechanics
 
-项目使用 Git 标签和语义化版本管理。
+- **100-second countdown**: Timeout = mission failed
+- **Monsters**: Move along corridors; quantity scales with maze size (~1 at 15×10, ~4 at 24×19)
+- **Best scores**: Each level independently tracks your best time and steps
+- **Controls**: Arrow keys (keyboard) or on-screen direction buttons (mobile)
 
-版本号格式：
+## Windows Desktop Version
 
-```text
-主版本.功能版本.修复版本
-```
+See the [`desktop/`](desktop/) directory for building the Windows installer.
 
-- `主版本`：大改版、玩法或结构明显变化时增加。
-- `功能版本`：新增功能时增加。
-- `修复版本`：只修 bug 或做小优化时增加。
+Download the latest Windows installer from the [Releases](https://github.com/jwong-art/maze-runner/releases) page.
 
-每次发布新版本时：
+The installer includes `uninstall.exe` for complete removal.
 
-1. 更新 `VERSION`。
-2. 更新 `index.php` 里的版本号。
-3. 在 `CHANGELOG.md` 里写清楚版本说明。
-4. 提交 Git commit。
-5. 创建 Git tag，例如 `v0.0.1`。
+## Version Management
 
-## 回滚
-
-查看某个旧版本：
+This project uses Git with semantic versioning tags.
 
 ```bash
-git checkout v0.0.1
+# View all versions
+git tag -l
+
+# Rollback to a specific version
+git checkout v0.7.0
+
+# Restore main branch to a specific version
+git restore --source v0.7.0 -- .
+git commit -m "Rollback to v0.7.0"
 ```
 
-回到最新开发分支：
+## Tech Stack
 
-```bash
-git checkout main
-```
+- **Backend**: PHP (single file, generates random maze seed)
+- **Frontend**: HTML5 Canvas + vanilla JavaScript
+- **Desktop**: Electron + electron-builder (Windows packaging)
+- **Maze Generation**: DFS backtracking with ~8% extra wall removal
+- **Exit Placement**: BFS finds the cell farthest from start
 
-如果要把当前分支内容回滚到某个已发布版本：
+## License
 
-```bash
-git restore --source v0.0.1 -- .
-git commit -m "Rollback to v0.0.1"
-```
-
-## 版本说明
-
-详见 `CHANGELOG.md`。
+MIT

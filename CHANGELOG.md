@@ -1,77 +1,74 @@
-# 更新日志
+# Changelog
 
-这里记录迷宫游戏每个版本的重要变化。
+All notable changes to this project will be documented in this file.
 
-版本号采用语义化版本：`主版本.功能版本.修复版本`。
+## [0.7.0] - 2026-06-06
 
-## 0.7.0 - 2026-06-06
+### Added
+- Dual game modes: Adventure Mode (sequential play from Level 1) and Level Select Mode (choose any level)
+- Adventure Mode: must complete levels in order, progresses to next level on completion
+- Level Select Mode: free choice of all 60 levels
+- Back-to-home navigation from game screen and level select screen
+- Context-aware result dialogs (Adventure: "Back to Home", Level Select: "Back to Levels")
+- Windows desktop packaging with Electron and electron-builder
+- NSIS installer with uninstall.exe for complete removal
 
-### 新增
+## [0.6.0] - 2026-06-06
 
-- 欢迎页面改为“冒险模式”和“选关模式”两个入口。
-- 冒险模式固定从第 1 关开始，通关后只能按顺序进入下一关。
-- 选关模式保留完整关卡列表，可以自由选择任意关卡挑战。
-- 选关页面新增返回首页按钮。
+### Added
+- Levels 31-60 with monsters
+- Levels 31-40: Day mode + monsters
+- Levels 41-50: Night mode + monsters
+- Levels 51-60: Fog mode + monsters
+- Monsters move along maze corridors
+- Monster-player collision detection (both directions)
+- Monster quantity scales with maze size (~1 at 15×10, ~4 at 24×19)
+- Monster death triggers game over with "Killed by monster!" message
 
-## 0.6.0 - 2026-06-06
+## [0.5.0] - 2026-06-06
 
-### 新增
+### Added
+- Levels 21-30: Fog mode
+- Torch only illuminates a circular area around the player
+- Areas outside torch range are hidden by fog
+- Previously explored areas do NOT stay visible (unlike night mode)
+- Exit only visible when within torch range
 
-- 新增 31-60 关怪物关卡。
-- 31-40 关对应白天关卡，41-50 关对应黑夜关卡，51-60 关对应迷雾关卡。
-- 31-60 关尺寸、迷宫复杂度和对应的 1-30 关保持一致。
-- 怪物会沿迷宫通道持续移动。
-- 玩家碰到怪物或怪物移动到玩家所在格子时，本局立即失败。
-- 怪物数量按迷宫面积增长，迷宫越大怪物越多。
+## [0.4.0] - 2026-06-06
 
-## 0.5.0 - 2026-06-06
+### Added
+- Levels 11-20: Night mode
+- Player carries a torch that illuminates surrounding walls
+- Explored areas remain permanently visible
+- Exit only visible after being explored
+- Maze size and complexity match corresponding levels 1-10
 
-### 新增
+## [0.3.0] - 2026-06-06
 
-- 新增 21-30 关迷雾关卡。
-- 迷雾关卡尺寸和迷宫复杂度对应 1-10 关：第 21 关为 `15 × 10`，第 30 关为 `24 × 19`。
-- 迷雾关卡中小人携带火炬，只显示火炬当前照亮圆圈内的迷宫。
-- 离开火炬照亮范围后的区域会重新被迷雾遮蔽，不保留历史探索显示。
-- 迷雾关卡中的出口只有位于当前火炬照亮范围内时才显示。
+### Added
+- Welcome/level selection screen
+- 10 levels with increasing difficulty
+- Level 1: 15×10, Level 10: 24×19 (size increases by 1 each level)
+- Extra path ratio decreases with higher levels
+- Next level button on completion
+- Retry button on failure
+- Best scores saved per level in localStorage
 
-## 0.4.0 - 2026-06-06
+## [0.1.0] - 2026-06-06
 
-### 新增
+### Added
+- 100-second countdown timer
+- Timeout triggers mission failure
+- Timer stops on win or timeout
+- Continuous movement stops on failure
 
-- 新增 11-20 关黑夜关卡。
-- 黑夜关卡尺寸和迷宫复杂度对应 1-10 关：第 11 关为 `15 × 10`，第 20 关为 `24 × 19`。
-- 黑夜关卡中小人携带火炬，火炬会照亮周围墙壁。
-- 被火炬照亮过的区域会永久保留显示，未探索区域保持黑暗。
-- 黑夜关卡中的出口只有进入已探索区域后才会显示。
+## [0.0.1] - 2026-06-06
 
-## 0.3.0 - 2026-06-06
-
-### 新增
-
-- 新增欢迎页，进入游戏后先选择关卡，点击“开始游戏”后才开始倒计时。
-- 新增 1-10 关关卡设计。
-- 关卡尺寸随关卡提升：第 1 关为 `15 × 10`，第 10 关为 `24 × 19`。
-- 迷宫额外通路比例随关卡提高而降低，后期关卡路径更绕。
-- 通关后支持进入下一关，失败后支持重试当前关。
-- 最佳成绩改为按关卡分别记录。
-
-## 0.1.0 - 2026-06-06
-
-### 新增
-
-- 新增 100 秒倒计时机制。
-- 100 秒内未到达出口时，自动判定任务失败并显示失败弹窗。
-- 超时后停止连续移动输入，锁定本局游戏状态。
-
-## 0.0.1 - 2026-06-06
-
-### 新增
-
-- 初始单文件 PHP 迷宫游戏。
-- 服务端生成随机种子，前端根据种子生成随机迷宫。
-- 使用 Canvas 绘制迷宫、玩家、出口、背景动效和通关状态。
-- 支持方向键和 WASD 键盘控制。
-- 支持移动端屏幕方向按钮。
-- 支持计时、步数统计和浏览器本地最佳时间记录。
-- 支持桌面端和移动端自适应布局。
-- 在游戏信息栏显示当前版本号。
+### Added
+- Initial maze game
+- Random maze generation (DFS backtracking + ~8% extra wall removal)
+- BFS-based exit placement (farthest from start)
+- Player movement with arrow keys and on-screen buttons
+- Step counter and elapsed time display
+- Best score tracking via localStorage
+- Mobile-responsive design
