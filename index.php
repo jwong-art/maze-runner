@@ -1,5 +1,5 @@
 <?php
-$appVersion = '0.6.0';
+$appVersion = '0.7.0';
 $seed = random_int(1, PHP_INT_MAX);
 ?>
 <!doctype html>
@@ -386,6 +386,56 @@ $seed = random_int(1, PHP_INT_MAX);
       font-variant-numeric: tabular-nums;
     }
 
+    .welcome-view {
+      display: none;
+    }
+
+    .welcome-view.open {
+      display: block;
+    }
+
+    .mode-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+      margin-top: 18px;
+    }
+
+    .mode-card {
+      min-height: 128px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--text);
+      cursor: pointer;
+      padding: 16px;
+      text-align: left;
+      transition: border-color 150ms ease, background 150ms ease, transform 150ms ease;
+    }
+
+    .mode-card:hover {
+      border-color: rgba(123, 224, 178, 0.48);
+      background: rgba(123, 224, 178, 0.12);
+      transform: translateY(-1px);
+    }
+
+    .mode-card strong,
+    .mode-card span {
+      display: block;
+    }
+
+    .mode-card strong {
+      font-size: 21px;
+      line-height: 1.2;
+    }
+
+    .mode-card span {
+      margin-top: 10px;
+      color: var(--muted);
+      line-height: 1.5;
+      font-size: 13px;
+    }
+
     .level-grid {
       display: grid;
       grid-template-columns: repeat(5, minmax(0, 1fr));
@@ -541,6 +591,10 @@ $seed = random_int(1, PHP_INT_MAX);
         grid-template-columns: repeat(2, minmax(0, 1fr));
       }
 
+      .mode-grid {
+        grid-template-columns: 1fr;
+      }
+
       .welcome-actions {
         justify-content: stretch;
       }
@@ -576,7 +630,7 @@ $seed = random_int(1, PHP_INT_MAX);
         <div class="stat"><span>倒计时</span><strong id="time">01:40</strong></div>
         <div class="stat"><span>步数</span><strong id="steps">0</strong></div>
         <div class="stat"><span>最佳</span><strong id="best">--</strong></div>
-        <button class="new-game" id="newGame" title="返回关卡" aria-label="返回关卡">↻</button>
+        <button class="new-game" id="newGame" title="返回首页" aria-label="返回首页">↻</button>
       </div>
     </header>
 
@@ -610,13 +664,28 @@ $seed = random_int(1, PHP_INT_MAX);
         <div class="welcome-head">
           <div>
             <h2>迷宫寻路</h2>
-            <p id="welcomeText">选择关卡后开始挑战。</p>
+            <p id="welcomeText">选择一种挑战方式。</p>
           </div>
-          <div class="version-badge" id="welcomeVersion">v0.3.0</div>
+          <div class="version-badge" id="welcomeVersion">v0.7.0</div>
         </div>
-        <div class="level-grid" id="levelGrid"></div>
-        <div class="welcome-actions">
-          <button class="primary" id="startGame">开始游戏</button>
+        <div class="welcome-view open" id="modeView">
+          <div class="mode-grid">
+            <button class="mode-card" id="adventureMode" type="button">
+              <strong>冒险模式</strong>
+              <span>从第 1 关开始，必须一关一关通过。</span>
+            </button>
+            <button class="mode-card" id="selectMode" type="button">
+              <strong>选关模式</strong>
+              <span>自由选择任意关卡，直接开始挑战。</span>
+            </button>
+          </div>
+        </div>
+        <div class="welcome-view" id="levelSelectView">
+          <div class="level-grid" id="levelGrid"></div>
+          <div class="welcome-actions">
+            <button class="secondary" id="backToModes" type="button">返回首页</button>
+            <button class="primary" id="startGame" type="button">开始游戏</button>
+          </div>
         </div>
       </div>
     </section>
@@ -641,7 +710,12 @@ $seed = random_int(1, PHP_INT_MAX);
       const welcome = document.getElementById("welcome");
       const welcomeText = document.getElementById("welcomeText");
       const welcomeVersion = document.getElementById("welcomeVersion");
+      const modeView = document.getElementById("modeView");
+      const levelSelectView = document.getElementById("levelSelectView");
       const levelGrid = document.getElementById("levelGrid");
+      const adventureModeButton = document.getElementById("adventureMode");
+      const selectModeButton = document.getElementById("selectMode");
+      const backToModesButton = document.getElementById("backToModes");
       const startGameButton = document.getElementById("startGame");
       const bestKeyPrefix = "maze-runner-best-v3-level-";
       const timeLimitSeconds = 100;
@@ -709,6 +783,7 @@ $seed = random_int(1, PHP_INT_MAX);
       let selectedLevel = 1;
       let currentLevel = 1;
       let currentConfig = levels[0];
+      let playMode = "select";
       let maze = null;
       let exit = { x: 0, y: 0, d: 0 };
       let discovered = [];
@@ -1015,15 +1090,40 @@ $seed = random_int(1, PHP_INT_MAX);
         checkMonsterCollision();
       }
 
-      function showWelcome() {
+      function stopCurrentGame() {
         gameActive = false;
         won = true;
         completed = false;
         stopHeldMove();
         stopMonsters();
         win.classList.remove("open");
+      }
+
+      function showModeMenu() {
+        stopCurrentGame();
+        modeView.classList.add("open");
+        levelSelectView.classList.remove("open");
+        welcomeText.textContent = "选择一种挑战方式。";
+        welcome.classList.add("open");
+      }
+
+      function showLevelSelect() {
+        playMode = "select";
+        stopCurrentGame();
+        modeView.classList.remove("open");
+        levelSelectView.classList.add("open");
+        const selectedConfig = levels[selectedLevel - 1];
+        const selectedModeName = modeName(selectedConfig.mode);
+        const monsterText = selectedConfig.hasMonsters ? ` · 怪物 ${selectedConfig.monsterCount}` : "";
+        welcomeText.textContent = `第 ${selectedLevel} 关 · ${selectedModeName}${monsterText} · ${selectedConfig.cols} × ${selectedConfig.rows}`;
         welcome.classList.add("open");
         updateLevelCards();
+      }
+
+      function startAdventureMode() {
+        playMode = "adventure";
+        selectLevel(1);
+        startSelectedLevel();
       }
 
       function resize() {
@@ -1089,7 +1189,7 @@ $seed = random_int(1, PHP_INT_MAX);
         winTitle.textContent = `第 ${currentLevel} 关通过`;
         winText.textContent = `用时 ${formatTime(elapsed)}，共走 ${steps} 步。`;
         document.getElementById("again").textContent = currentLevel < levels.length ? "下一关" : "再玩一次";
-        document.getElementById("closeWin").textContent = "返回关卡";
+        document.getElementById("closeWin").textContent = playMode === "adventure" ? "返回首页" : "返回选关";
         win.classList.add("open");
       }
 
@@ -1108,7 +1208,7 @@ $seed = random_int(1, PHP_INT_MAX);
           ? `碰到了怪物，任务失败。本局共走 ${steps} 步。`
           : `100 秒倒计时结束，未能走出迷宫。本局共走 ${steps} 步。`;
         document.getElementById("again").textContent = "重试";
-        document.getElementById("closeWin").textContent = "返回关卡";
+        document.getElementById("closeWin").textContent = playMode === "adventure" ? "返回首页" : "返回选关";
         win.classList.add("open");
       }
 
@@ -1468,7 +1568,7 @@ $seed = random_int(1, PHP_INT_MAX);
       });
 
       document.getElementById("newGame").addEventListener("click", () => {
-        showWelcome();
+        showModeMenu();
       });
       document.getElementById("again").addEventListener("click", () => {
         if (completed && currentLevel < levels.length) {
@@ -1477,12 +1577,20 @@ $seed = random_int(1, PHP_INT_MAX);
         startSelectedLevel();
       });
       document.getElementById("closeWin").addEventListener("click", () => {
-        showWelcome();
+        if (playMode === "select") {
+          showLevelSelect();
+        } else {
+          showModeMenu();
+        }
       });
+      adventureModeButton.addEventListener("click", startAdventureMode);
+      selectModeButton.addEventListener("click", showLevelSelect);
+      backToModesButton.addEventListener("click", showModeMenu);
       startGameButton.addEventListener("click", startSelectedLevel);
 
       renderLevelGrid();
       selectLevel(1);
+      showModeMenu();
       resize();
       requestAnimationFrame(draw);
     })();
