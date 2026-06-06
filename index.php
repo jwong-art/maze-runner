@@ -1,5 +1,5 @@
 <?php
-$appVersion = '0.3.0';
+$appVersion = '0.4.0';
 $seed = random_int(1, PHP_INT_MAX);
 ?>
 <!doctype html>
@@ -409,6 +409,17 @@ $seed = random_int(1, PHP_INT_MAX);
       background: rgba(123, 224, 178, 0.12);
     }
 
+    .level-card.night {
+      border-color: rgba(247, 198, 107, 0.22);
+      background: rgba(247, 198, 107, 0.055);
+    }
+
+    .level-card.night:hover,
+    .level-card.night.active {
+      border-color: rgba(247, 198, 107, 0.5);
+      background: rgba(247, 198, 107, 0.12);
+    }
+
     .level-card:hover {
       transform: translateY(-1px);
     }
@@ -428,6 +439,14 @@ $seed = random_int(1, PHP_INT_MAX);
       color: var(--muted);
       font-size: 12px;
       font-variant-numeric: tabular-nums;
+    }
+
+    .level-card em {
+      display: block;
+      margin-top: 5px;
+      color: var(--accent-2);
+      font-size: 11px;
+      font-style: normal;
     }
 
     .welcome-actions {
@@ -648,13 +667,15 @@ $seed = random_int(1, PHP_INT_MAX);
         return arr;
       };
 
-      const levels = Array.from({ length: 10 }, (_, index) => {
+      const levels = Array.from({ length: 20 }, (_, index) => {
         const level = index + 1;
+        const tierIndex = index % 10;
         return {
           level,
-          cols: 14 + level,
-          rows: 9 + level,
-          extraRatio: Math.max(0.015, 0.095 - index * 0.008)
+          cols: 15 + tierIndex,
+          rows: 10 + tierIndex,
+          extraRatio: Math.max(0.015, 0.095 - tierIndex * 0.008),
+          mode: level > 10 ? "night" : "day"
         };
       });
       const player = { x: 0, y: 0, px: 0, py: 0, targetX: 0, targetY: 0 };
@@ -663,6 +684,8 @@ $seed = random_int(1, PHP_INT_MAX);
       let currentConfig = levels[0];
       let maze = null;
       let exit = { x: 0, y: 0, d: 0 };
+      let discovered = [];
+      const torchRadius = 2;
       const sparkleRng = makeRng(`${seed}-sparkle`);
       const sparkle = Array.from({ length: 36 }, () => ({
         x: sparkleRng(),
@@ -782,10 +805,10 @@ $seed = random_int(1, PHP_INT_MAX);
         levelGrid.innerHTML = "";
         for (const config of levels) {
           const button = document.createElement("button");
-          button.className = "level-card";
+          button.className = `level-card ${config.mode}`;
           button.type = "button";
           button.dataset.level = String(config.level);
-          button.innerHTML = `<strong>第 ${config.level} 关</strong><span>${config.cols} × ${config.rows}</span>`;
+          button.innerHTML = `<strong>第 ${config.level} 关</strong><span>${config.cols} × ${config.rows}</span><em>${config.mode === "night" ? "黑夜" : "白天"}</em>`;
           button.addEventListener("click", () => selectLevel(config.level));
           levelGrid.appendChild(button);
         }
@@ -803,13 +826,41 @@ $seed = random_int(1, PHP_INT_MAX);
         });
       }
 
+      function isNightLevel() {
+        return currentConfig.mode === "night";
+      }
+
+      function isDiscovered(x, y) {
+        return !isNightLevel() || Boolean(discovered[maze.index(x, y)]);
+      }
+
+      function updateDiscovered() {
+        if (!maze) return;
+        if (!isNightLevel()) {
+          discovered = Array.from({ length: maze.width * maze.height }, () => true);
+          return;
+        }
+
+        for (let y = 0; y < maze.height; y += 1) {
+          for (let x = 0; x < maze.width; x += 1) {
+            const dx = x - player.x;
+            const dy = y - player.y;
+            if (Math.hypot(dx, dy) <= torchRadius + 0.45) {
+              discovered[maze.index(x, y)] = true;
+            }
+          }
+        }
+      }
+
       function buildLevel(level) {
         currentLevel = level;
         currentConfig = levels[level - 1];
         rng = makeRng(`${seed}-level-${level}`);
         maze = generateMaze(currentConfig.cols, currentConfig.rows, currentConfig.extraRatio);
         exit = findFarthestCell(maze, 0, 0);
+        discovered = Array.from({ length: maze.width * maze.height }, () => false);
         Object.assign(player, { x: 0, y: 0, px: 0, py: 0, targetX: 0, targetY: 0 });
+        updateDiscovered();
         steps = 0;
         completed = false;
         gameActive = false;
@@ -820,8 +871,9 @@ $seed = random_int(1, PHP_INT_MAX);
         timeEl.textContent = formatTime(timeLimitSeconds);
         stepsEl.textContent = "0";
         bestEl.textContent = formatBest(localStorage.getItem(bestKey(currentLevel)));
-        metaEl.textContent = `第 ${currentLevel} 关 · ${currentConfig.cols} × ${currentConfig.rows} · v${appVersion} · 种子 ${seed.slice(-6)}`;
-        welcomeText.textContent = `第 ${currentLevel} 关 · ${currentConfig.cols} × ${currentConfig.rows}`;
+        const modeName = currentConfig.mode === "night" ? "黑夜" : "白天";
+        metaEl.textContent = `第 ${currentLevel} 关 · ${modeName} · ${currentConfig.cols} × ${currentConfig.rows} · v${appVersion} · 种子 ${seed.slice(-6)}`;
+        welcomeText.textContent = `第 ${currentLevel} 关 · ${modeName} · ${currentConfig.cols} × ${currentConfig.rows}`;
         resize();
       }
 
@@ -885,6 +937,7 @@ $seed = random_int(1, PHP_INT_MAX);
         player.y += dy;
         player.targetX = player.x;
         player.targetY = player.y;
+        updateDiscovered();
         steps += 1;
         stepsEl.textContent = String(steps);
         if (player.x === exit.x && player.y === exit.y) finish();
@@ -1026,12 +1079,15 @@ $seed = random_int(1, PHP_INT_MAX);
       function drawMaze(now) {
         ctx.save();
         ctx.translate(ox, oy);
-        ctx.fillStyle = "rgba(255, 255, 255, 0.035)";
+        ctx.fillStyle = isNightLevel() ? "rgba(255, 255, 255, 0.012)" : "rgba(255, 255, 255, 0.035)";
         ctx.fillRect(0, 0, maze.width * cell, maze.height * cell);
 
         for (let y = 0; y < maze.height; y += 1) {
           for (let x = 0; x < maze.width; x += 1) {
-            const shade = (x + y) % 2 === 0 ? "rgba(255,255,255,0.032)" : "rgba(255,255,255,0.018)";
+            if (!isDiscovered(x, y)) continue;
+            const shade = isNightLevel()
+              ? ((x + y) % 2 === 0 ? "rgba(255,242,198,0.04)" : "rgba(255,242,198,0.025)")
+              : ((x + y) % 2 === 0 ? "rgba(255,255,255,0.032)" : "rgba(255,255,255,0.018)");
             ctx.fillStyle = shade;
             ctx.fillRect(x * cell + 1, y * cell + 1, cell - 2, cell - 2);
           }
@@ -1045,19 +1101,20 @@ $seed = random_int(1, PHP_INT_MAX);
           (player.py + 0.5) * cell,
           cell * 4.2
         );
-        pathGlow.addColorStop(0, "rgba(123,224,178,0.20)");
-        pathGlow.addColorStop(1, "rgba(123,224,178,0)");
+        pathGlow.addColorStop(0, isNightLevel() ? "rgba(247,198,107,0.28)" : "rgba(123,224,178,0.20)");
+        pathGlow.addColorStop(1, isNightLevel() ? "rgba(247,198,107,0)" : "rgba(123,224,178,0)");
         ctx.fillStyle = pathGlow;
         ctx.fillRect(0, 0, maze.width * cell, maze.height * cell);
 
         ctx.lineWidth = Math.max(2, Math.floor(cell * 0.12));
         ctx.lineCap = "round";
-        ctx.strokeStyle = "#dfd6c4";
-        ctx.shadowColor = "rgba(255, 245, 215, 0.24)";
-        ctx.shadowBlur = 8;
+        ctx.strokeStyle = isNightLevel() ? "#f0dbab" : "#dfd6c4";
+        ctx.shadowColor = isNightLevel() ? "rgba(247, 198, 107, 0.3)" : "rgba(255, 245, 215, 0.24)";
+        ctx.shadowBlur = isNightLevel() ? 12 : 8;
 
         for (let y = 0; y < maze.height; y += 1) {
           for (let x = 0; x < maze.width; x += 1) {
+            if (!isDiscovered(x, y)) continue;
             const walls = maze.cells[maze.index(x, y)].walls;
             const left = x * cell;
             const top = y * cell;
@@ -1082,10 +1139,28 @@ $seed = random_int(1, PHP_INT_MAX);
           }
         }
 
+        if (isNightLevel()) {
+          drawNightVeil();
+        }
+
+        ctx.restore();
+      }
+
+      function drawNightVeil() {
+        ctx.save();
+        ctx.globalCompositeOperation = "source-over";
+        for (let y = 0; y < maze.height; y += 1) {
+          for (let x = 0; x < maze.width; x += 1) {
+            if (isDiscovered(x, y)) continue;
+            ctx.fillStyle = "#030506";
+            ctx.fillRect(x * cell, y * cell, cell, cell);
+          }
+        }
         ctx.restore();
       }
 
       function drawExit(now) {
+        if (!isDiscovered(exit.x, exit.y)) return;
         const cx = ox + (exit.x + 0.5) * cell;
         const cy = oy + (exit.y + 0.5) * cell;
         const pulse = 0.5 + Math.sin(now / 260) * 0.5;
@@ -1129,6 +1204,27 @@ $seed = random_int(1, PHP_INT_MAX);
         ctx.moveTo(0, cell * 0.22);
         ctx.lineTo(cell * 0.16, cell * 0.35);
         ctx.stroke();
+
+        if (isNightLevel()) {
+          ctx.save();
+          ctx.shadowColor = "rgba(247,198,107,0.85)";
+          ctx.shadowBlur = 18;
+          ctx.strokeStyle = "#3a2a13";
+          ctx.lineWidth = Math.max(1.2, cell * 0.06);
+          ctx.beginPath();
+          ctx.moveTo(cell * 0.14, cell * 0.08);
+          ctx.lineTo(cell * 0.32, -cell * 0.08);
+          ctx.stroke();
+          ctx.fillStyle = "#f7c66b";
+          ctx.beginPath();
+          ctx.ellipse(cell * 0.36, -cell * 0.14, cell * 0.1, cell * 0.16, -0.2, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = "#fff0b4";
+          ctx.beginPath();
+          ctx.ellipse(cell * 0.36, -cell * 0.15, cell * 0.045, cell * 0.08, -0.2, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
 
         ctx.fillStyle = "#7be0b2";
         ctx.beginPath();
