@@ -1,5 +1,5 @@
 <?php
-$appVersion = '0.0.1';
+$appVersion = '0.1.0';
 $seed = random_int(1, PHP_INT_MAX);
 ?>
 <!doctype html>
@@ -396,7 +396,7 @@ $seed = random_int(1, PHP_INT_MAX);
         </div>
       </div>
       <div class="stats" aria-live="polite">
-        <div class="stat"><span>时间</span><strong id="time">00:00</strong></div>
+        <div class="stat"><span>倒计时</span><strong id="time">01:40</strong></div>
         <div class="stat"><span>步数</span><strong id="steps">0</strong></div>
         <div class="stat"><span>最佳</span><strong id="best">--</strong></div>
         <button class="new-game" id="newGame" title="刷新新迷宫" aria-label="刷新新迷宫">↻</button>
@@ -408,7 +408,7 @@ $seed = random_int(1, PHP_INT_MAX);
       <div class="toast" id="toast">这里走不通</div>
       <div class="win" id="win">
         <div class="win-panel">
-          <h2>到达出口</h2>
+          <h2 id="winTitle">到达出口</h2>
           <p id="winText"></p>
           <div class="win-actions">
             <button class="primary" id="again">新迷宫</button>
@@ -442,8 +442,11 @@ $seed = random_int(1, PHP_INT_MAX);
       const metaEl = document.getElementById("mazeMeta");
       const toast = document.getElementById("toast");
       const win = document.getElementById("win");
+      const winTitle = document.getElementById("winTitle");
       const winText = document.getElementById("winText");
       const bestKey = "maze-runner-best-v1";
+      const timeLimitSeconds = 100;
+      const timeLimitMs = timeLimitSeconds * 1000;
 
       const WALL_N = 1;
       const WALL_E = 2;
@@ -628,6 +631,10 @@ $seed = random_int(1, PHP_INT_MAX);
 
       function move(dx, dy) {
         if (won) return;
+        if (isTimeUp()) {
+          fail();
+          return;
+        }
         if (!canMove(dx, dy)) {
           showToast();
           return;
@@ -649,8 +656,27 @@ $seed = random_int(1, PHP_INT_MAX);
           localStorage.setItem(bestKey, String(elapsed));
           bestEl.textContent = formatBest(String(elapsed));
         }
+        winTitle.textContent = "到达出口";
         winText.textContent = `用时 ${formatTime(elapsed)}，共走 ${steps} 步。`;
         win.classList.add("open");
+      }
+
+      function fail() {
+        if (won) return;
+        won = true;
+        stopHeldMove();
+        timeEl.textContent = "00:00";
+        winTitle.textContent = "任务失败";
+        winText.textContent = `100 秒倒计时结束，未能走出迷宫。本局共走 ${steps} 步。`;
+        win.classList.add("open");
+      }
+
+      function getRemainingMs() {
+        return Math.max(0, timeLimitMs - (performance.now() - startedAt));
+      }
+
+      function isTimeUp() {
+        return getRemainingMs() <= 0;
       }
 
       function showToast() {
@@ -705,7 +731,11 @@ $seed = random_int(1, PHP_INT_MAX);
         const dt = Math.min(32, now - lastFrame) / 1000;
         lastFrame = now;
         if (!won) {
-          timeEl.textContent = formatTime(Math.floor((now - startedAt) / 1000));
+          const remaining = Math.ceil(getRemainingMs() / 1000);
+          timeEl.textContent = formatTime(remaining);
+          if (remaining <= 0) {
+            fail();
+          }
         }
 
         player.px += (player.targetX - player.px) * Math.min(1, dt * 15);
